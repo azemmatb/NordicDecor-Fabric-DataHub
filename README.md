@@ -1,60 +1,59 @@
-🛋️ NordicDecor - Enterprise Data Hub (Microsoft Fabric)
+# 🛋️ NordicDecor – Enterprise Data Hub (Microsoft Fabric)
 
-🎯 Contexte du Projet
+## 🎯 Project context
 
-NordicDecor est une grande chaîne de magasins de meubles. L'objectif de ce projet est de moderniser le suivi du Service Après-Vente (SAV) et de calculer en temps réel la "valeur financière bloquée" dans les retours clients, afin d'optimiser la trésorerie.
+NordicDecor is a large (fictional) chain of furniture stores. The goal of this project is to modernise after-sales service tracking and to calculate, in real time, the **"blocked financial value"** tied up in customer returns, in order to improve cash management.
 
-Ce projet a été entièrement développé sur Microsoft Fabric et met en œuvre une double architecture : le traitement de masse (Batch) pour l'historique, et le traitement à la seconde (Streaming) pour le suivi opérationnel.
+The project was built entirely on **Microsoft Fabric** and uses a dual architecture: **batch** processing for historical data, and **streaming** (second-by-second) processing for operational monitoring.
 
-🏗️ 1. Architecture Temps Réel (Streaming)
+## 🏗️ 1. Real-time architecture (streaming)
 
-Objectif : Fournir un moniteur en direct (rafraîchissement continu) à la logistique pour suivre les flux de livraisons et les courses en cours.
+**Goal:** give logistics a live monitor (continuous refresh) to follow deliveries and ongoing trips.
 
-Ingestion (Haute Vélocité) : Déploiement d'une antenne Fabric Eventstream capable de capter des milliers d'événements par seconde.
+- **Ingestion (high velocity):** a Fabric **Eventstream** able to capture thousands of events per second.
+- **Analytical storage:** events are routed to a **KQL database (Eventhouse)**.
+- **Transformation & visualisation:** **Kusto Query Language (KQL)** with time windows (`bin()`) feeding a live **Real-Time Dashboard**.
 
-Stockage Analytique : Routage des événements vers une KQL Database (Eventhouse).
+📁 See the KQL code of the live monitor in [`/scripts`](scripts/04_monitoring_live.kql)
 
-Transformation & Visualisation : Utilisation du Kusto Query Language (KQL) pour effectuer un fenêtrage temporel (bin()) et alimentation d'un Real-Time Dashboard en direct.
+<img width="1717" height="1247" alt="Real-time dashboard" src="https://github.com/user-attachments/assets/1ea5a1cb-162a-43cc-8bbe-62602f8dcefe" />
 
-📁 Voir le code KQL du radar en direct dans le dossier /scripts
+<img width="1718" height="1282" alt="KQL query" src="https://github.com/user-attachments/assets/8cbf9a08-e4b7-4c5f-bf8a-7f2175a10750" />
 
-<img width="1717" height="1247" alt="image" src="https://github.com/user-attachments/assets/1ea5a1cb-162a-43cc-8bbe-62602f8dcefe" />
+## 💾 2. Batch architecture (medallion pattern)
 
-<img width="1718" height="1282" alt="image" src="https://github.com/user-attachments/assets/8cbf9a08-e4b7-4c5f-bf8a-7f2175a10750" />
+**Goal:** clean and model the daily history for management reporting.
 
-💾 2. Architecture Batch (Medallion Pattern)
+- **Bronze layer (ingestion):** flat `.csv` files land in a drop zone.
+- **Silver layer (cleaned):** data cleansing with **PySpark** (null handling, deduplication, standardisation).
+- **Gold layer (curated):** enrichment and **star-schema** modelling with PySpark, stored in **Delta Parquet** format.
 
-Objectif : Nettoyer et modéliser l'historique quotidien pour le reporting de direction.
+📁 See the PySpark scripts in [`/scripts`](scripts)
 
-Couche Bronze (Ingestion) : Réception des fichiers plats .csv (Drop zone).
+## ⚙️ 3. Orchestration & automation (Data Factory)
 
-Couche Silver (Cleaned) : Nettoyage des données via PySpark (Gestion des nuls, dédoublonnage, standardisation).
+Batch processing is orchestrated with **Fabric Data Pipelines**.
+The pipeline is a DAG (directed acyclic graph): the Gold layer is only refreshed if the Silver step succeeds (**"on success" dependency**).
 
-Couche Gold (Curated) : Enrichissement et Modélisation en étoile via PySpark, optimisation au format Delta Parquet.
+<img width="1720" height="1169" alt="Data pipeline" src="https://github.com/user-attachments/assets/3bf9a351-dddc-42f4-a520-ee79d61b7c9b" />
 
-📁 Voir les scripts PySpark dans le dossier /scripts
+## 🔒 4. Governance & security (row-level security)
 
-⚙️ 3. Orchestration & Automatisation (Data Factory)
+To meet production and confidentiality standards, **Row-Level Security (RLS)** is implemented in **T-SQL** directly on the **SQL analytics endpoint**.
 
-Les traitements de données Batch sont orchestrés via les Data Pipelines de Fabric.
-Création d'un Graphe Orienté Acyclique (DAG) assurant que la couche Gold n'est mise à jour que si le traitement de la couche Silver réussit (Dependence On Success).
+**Result:** when a store manager opens the report, the database filters the rows at the source, so they only see the money blocked in their own store.
 
-<img width="1720" height="1169" alt="pipeline factory" src="https://github.com/user-attachments/assets/3bf9a351-dddc-42f4-a520-ee79d61b7c9b" />
+📁 See the RLS SQL code in [`/scripts`](scripts/03_securite_rls.sql)
 
-🔒 4. Gouvernance & Sécurité (Row-Level Security)
+<img width="1719" height="1112" alt="RLS code" src="https://github.com/user-attachments/assets/a6fea5d4-ce72-4147-80b4-7cf6d7580a30" />
 
-Pour répondre aux standards de production et de confidentialité :
-Implémentation de la Row-Level Security (RLS) directement sur le SQL Analytics Endpoint en T-SQL.
+## 🔄 5. CI/CD & source control
 
-Résultat : Lorsqu'un directeur de magasin se connecte au rapport, la base de données filtre nativement les lignes pour ne lui afficher que l'argent bloqué dans sa propre succursale, garantissant une sécurité à la source.
+The Fabric development workspace is synchronised with this GitHub repository.
+PySpark notebooks, KQL queries, semantic models and pipelines are versioned on the `main` branch.
 
-📁 Voir le code SQL de la RLS dans le dossier /scripts
+<img width="1713" height="1143" alt="Git integration" src="https://github.com/user-attachments/assets/9b343e98-42d5-4991-b0b7-e00df4e16553" />
 
-<img width="1719" height="1112" alt="code rls" src="https://github.com/user-attachments/assets/a6fea5d4-ce72-4147-80b4-7cf6d7580a30" />
+## 🧰 Tech stack
 
-🔄 5. CI/CD & Contrôle de Code Source
-
-L'espace de travail de développement Fabric est synchronisé en temps réel avec ce dépôt GitHub.
-Les notebooks PySpark, les requêtes KQL, les modèles sémantiques et les pipelines sont versionnés sur la branche main.
-
-<img width="1713" height="1143" alt="synchronisation git" src="https://github.com/user-attachments/assets/9b343e98-42d5-4991-b0b7-e00df4e16553" />
+Microsoft Fabric · OneLake · Eventstream · Eventhouse (KQL) · PySpark · Delta Lake · Data Pipelines · T-SQL · Power BI · Git / GitHub
