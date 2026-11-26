@@ -6,6 +6,27 @@ NordicDecor is a large (fictional) chain of furniture stores. The goal of this p
 
 The project was built entirely on **Microsoft Fabric** and uses a dual architecture: **batch** processing for historical data, and **streaming** (second-by-second) processing for operational monitoring.
 
+## 🗺️ Architecture overview
+
+```mermaid
+flowchart LR
+    subgraph RT["⚡ Real-time path"]
+        direction LR
+        S1["Website clicks<br/>& delivery events"] --> ES["Eventstream"]
+        ES --> EH[("Eventhouse<br/>KQL database")]
+        EH --> RD["Real-Time<br/>Dashboard"]
+    end
+    subgraph BT["💾 Batch path – medallion lakehouse"]
+        direction LR
+        S2["Daily CSV files"] --> BR[("🥉 Bronze<br/>Files")]
+        BR -- "PySpark<br/>cleansing" --> SV[("🥈 Silver<br/>Delta")]
+        SV -- "PySpark<br/>star schema" --> GD[("🥇 Gold<br/>Delta")]
+        GD --> PB["Semantic model<br/>+ Power BI report"]
+    end
+    PL{{"Data Pipeline<br/>on-success chain"}} -. "orchestrates" .-> BT
+    RLS{{"Row-Level Security<br/>T-SQL"}} -. "filters per store" .-> GD
+```
+
 ## 🏗️ 1. Real-time architecture (streaming)
 
 **Goal:** give logistics a live monitor (continuous refresh) to follow deliveries and ongoing trips.
