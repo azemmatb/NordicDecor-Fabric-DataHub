@@ -81,7 +81,7 @@
         "kind": "inline",
         "dataSourceId": "883ddf1c-ae7c-4202-a86d-f954b1bf16b8"
       },
-      "text": "// 1. On appelle la table\nLive_Deliveries\n// 2. On crée d'abord une vraie colonne Date proprement\n| extend Heure_Propre = todatetime(tpep_pickup_datetime)\n// 3. On groupe par tranches de 1 MINUTE (pour éviter les \"trous\" des secondes vides)\n| summarize Total_Courses = count() by Time_Bin = bin(Heure_Propre, 1m)\n// 4. On prend uniquement les 30 dernières minutes\n| top 30 by Time_Bin desc\n// 5. On remet dans l'ordre chronologique pour le graphique\n| order by Time_Bin asc",
+      "text": "// Trips per minute over the 30 most recent minutes of data\nLive_Deliveries\n| extend Heure_Propre = todatetime(tpep_pickup_datetime)\n| summarize Total_Courses = count() by Time_Bin = bin(Heure_Propre, 1m)\n| top 30 by Time_Bin desc\n| order by Time_Bin asc",
       "id": "41110b08-c477-4ebd-95d0-ddde44efe305",
       "usedVariables": []
     }
