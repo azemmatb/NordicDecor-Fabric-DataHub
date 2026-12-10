@@ -1,25 +1,63 @@
-from pyspark.sql.functions import col, when, lit, coalesce
+# Bronze -> Silver
+# Reads the raw CSV drop zone, enforces data types, cleans values and
+# writes typed Delta tables. Every column arrives from CSV as a string,
+# so typing happens here: Gold and Power BI only ever see clean types.
 
-# 1. LECTURE DES DONNÉES 
-df_retours_raw = spark.read.format("csv").option("header", "true").load("Files/raw_data/raw_retours_sav.csv")
-df_pieces_raw = spark.read.format("csv").option("header", "true").load("Files/raw_data/dim_pieces.csv")
+from pyspark.sql.functions import col, when, lit, coalesce, trim, to_date, regexp_replace
 
-# 2. NETTOYAGE DES DONNÉES 
-# Supprimer les doublons (dropDuplicates)
-# Remplacer les valeurs nulles dans "ID_Piece" par "STK-999" (coalesce)
-# Si "Statut" == "Inconnu", remplacer par "À vérifier", sinon garder le statut (when...otherwise)
+RAW_PATH = "Files/raw_data"
+UNKNOWN_PART_ID = "STK-999"  # placeholder part used when a return has no part id
 
-df_retours_silver = df_retours_raw \
-    .dropDuplicates() \
-    .withColumn("ID_Piece", coalesce(col("ID_Piece"), lit("STK-999"))) \
-    .withColumn("Statut", when(col("Statut") == "Inconnu", lit("À vérifier")).otherwise(col("Statut")))
 
-df_pieces_silver = df_pieces_raw # Pas de nettoyage nécessaire ici
+def read_raw_csv(file_name):
+    return spark.read.format("csv").option("header", "true").load(f"{RAW_PATH}/{file_name}")
 
-# 3. SAUVEGARDE EN TABLE DELTA (Delta Save Pattern)
-# format delta, mode overwrite, saveAsTable("nom_de_la_table")
 
-df_retours_silver.write.mode("overwrite").format("delta").saveAsTable("silver_retours_sav")
-df_pieces_silver.write.mode("overwrite").format("delta").saveAsTable("silver_dim_pieces")
+def parse_date(column_name):
+    # Accept ISO dates and the European dd/MM/yyyy format; anything else becomes null
+    return coalesce(
+        to_date(trim(col(column_name)), "yyyy-MM-dd"),
+        to_date(trim(col(column_name)), "dd/MM/yyyy"),
+    )
 
-display(df_retours_silver)
+
+def parse_amount(column_name):
+    # "45,90" and "45.90" both become 45.90
+    return regexp_replace(trim(col(column_name)), ",", ".").cast("decimal(10,2)")
+
+
+# --- Customer returns ----------------------------------------------------
+df_returns = (
+    read_raw_csv("raw_retours_sav.csv")
+    .withColumn("Id_Retour", trim(col("Id_Retour")))
+    .withColumn("Magasin", trim(col("Magasin")))
+    .withColumn("Date_Retour", parse_date("Date_Retour"))
+    .withColumn("ID_Piece", coalesce(trim(col("ID_Piece")), lit(UNKNOWN_PART_ID)))
+    .withColumn(
+        "Statut",
+        when(trim(col("Statut")) == "Inconnu", lit("À vérifier")).otherwise(trim(col("Statut"))),
+    )
+    # One row per return: deduplicate on the business key, not on every column
+    .dropDuplicates(["Id_Retour"])
+)
+
+# --- Parts (dimension) ---------------------------------------------------
+df_parts = (
+    read_raw_csv("dim_pieces.csv")
+    .withColumn("ID_Piece", trim(col("ID_Piece")))
+    .withColumn("Prix", parse_amount("Prix"))
+    .dropDuplicates(["ID_Piece"])
+)
+
+# --- Basic quality report --------------------------------------------------
+bad_dates = df_returns.filter(col("Date_Retour").isNull()).count()
+bad_prices = df_parts.filter(col("Prix").isNull()).count()
+print(f"Returns: {df_returns.count()} rows, {bad_dates} without a valid date")
+print(f"Parts:   {df_parts.count()} rows, {bad_prices} without a valid price")
+
+# --- Write Silver ------------------------------------------------------------
+# overwriteSchema lets the table switch from the old all-string schema to typed columns
+(df_returns.write.mode("overwrite").format("delta")
+    .option("overwriteSchema", "true").saveAsTable("silver_retours_sav"))
+(df_parts.write.mode("overwrite").format("delta")
+    .option("overwriteSchema", "true").saveAsTable("silver_dim_pieces"))

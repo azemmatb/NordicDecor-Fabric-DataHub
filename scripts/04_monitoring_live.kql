@@ -1,10 +1,12 @@
-// 1. On appelle la table
+// Live monitor: number of trips per minute, last 30 minutes of data.
+// Source: Live_Deliveries, fed by the Eventstream (Fabric's NYC Taxi sample stream,
+// used here as a stand-in for delivery events).
+// The sample replays historical timestamps, so "last 30 minutes" means the 30 most
+// recent minutes in the data (top 30), not ago(30m) on the wall clock.
 Live_Deliveries
-// 2. On crée d'abord une vraie colonne Date proprement
-| extend Heure_Propre = todatetime(tpep_pickup_datetime)
-// 3. On groupe par tranches de 1 MINUTE (pour éviter les "trous" des secondes vides)
-| summarize Total_Courses = count() by Time_Bin = bin(Heure_Propre, 1m)
-// 4. On prend uniquement les 30 dernières minutes
-| top 30 by Time_Bin desc
-// 5. On remet dans l'ordre chronologique pour le graphique
-| order by Time_Bin asc
+| extend PickupTime = todatetime(tpep_pickup_datetime)
+// 1-minute buckets smooth out the empty seconds
+| summarize Trips = count() by TimeBin = bin(PickupTime, 1m)
+| top 30 by TimeBin desc
+// Back to chronological order for the chart
+| order by TimeBin asc
