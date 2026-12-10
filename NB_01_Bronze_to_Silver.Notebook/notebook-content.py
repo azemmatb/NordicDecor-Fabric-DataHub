@@ -32,6 +32,9 @@ from pyspark.sql.functions import col, when, lit, coalesce, trim, to_date, regex
 RAW_PATH = "Files/raw_data"
 UNKNOWN_PART_ID = "STK-999"  # placeholder part used when a return has no part id
 
+# An unparseable date must become null (and be counted below), never stop the run
+spark.conf.set("spark.sql.legacy.timeParserPolicy", "CORRECTED")
+
 
 def read_raw_csv(file_name):
     return spark.read.format("csv").option("header", "true").load(f"{RAW_PATH}/{file_name}")

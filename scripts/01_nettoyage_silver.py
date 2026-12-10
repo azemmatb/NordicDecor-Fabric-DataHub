@@ -1,3 +1,5 @@
+# Copy of the Fabric notebook code. `spark` is the session the notebook provides.
+
 # Bronze -> Silver
 # Reads the raw CSV drop zone, enforces data types, cleans values and
 # writes typed Delta tables. Every column arrives from CSV as a string,
@@ -7,6 +9,9 @@ from pyspark.sql.functions import col, when, lit, coalesce, trim, to_date, regex
 
 RAW_PATH = "Files/raw_data"
 UNKNOWN_PART_ID = "STK-999"  # placeholder part used when a return has no part id
+
+# An unparseable date must become null (and be counted below), never stop the run
+spark.conf.set("spark.sql.legacy.timeParserPolicy", "CORRECTED")
 
 
 def read_raw_csv(file_name):

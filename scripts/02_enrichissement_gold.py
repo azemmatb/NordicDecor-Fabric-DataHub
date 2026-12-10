@@ -1,3 +1,5 @@
+# Copy of the Fabric notebook code. `spark` is the session the notebook provides.
+
 # Silver -> Gold
 # Enriches each return with its part details and computes the business
 # metric: the cash blocked in returns that are not settled yet.
