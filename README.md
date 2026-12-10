@@ -56,7 +56,7 @@ The notebooks live in `NB_01_Bronze_to_Silver.Notebook` and `NB_02_Silver_to_Gol
 ## ⚙️ 3. Orchestration & automation (Data Factory)
 
 Batch processing is orchestrated with **Fabric Data Pipelines**.
-The pipeline is a DAG (directed acyclic graph): the Gold layer is only refreshed if the Silver step succeeds (**"on success" dependency**). Each notebook activity retries twice before the run is marked as failed.
+The pipeline is a DAG (directed acyclic graph): the Gold layer is only refreshed if the Silver step succeeds (**"on success" dependency**). Each notebook activity retries twice before the run is marked as failed. It is built to run once a day; in this dev workspace the schedule is switched off and runs are triggered manually, so the Fabric capacity can stay paused between sessions.
 
 <img width="1720" height="1169" alt="Data pipeline" src="https://github.com/user-attachments/assets/3bf9a351-dddc-42f4-a520-ee79d61b7c9b" />
 
