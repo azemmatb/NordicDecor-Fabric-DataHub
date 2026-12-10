@@ -56,7 +56,7 @@ The notebooks live in `NB_01_Bronze_to_Silver.Notebook` and `NB_02_Silver_to_Gol
 ## ⚙️ 3. Orchestration & automation (Data Factory)
 
 Batch processing is orchestrated with **Fabric Data Pipelines**.
-The pipeline is a DAG (directed acyclic graph): the Gold layer is only refreshed if the Silver step succeeds (**"on success" dependency**).
+The pipeline is a DAG (directed acyclic graph): the Gold layer is only refreshed if the Silver step succeeds (**"on success" dependency**). Each notebook activity retries twice before the run is marked as failed.
 
 <img width="1720" height="1169" alt="Data pipeline" src="https://github.com/user-attachments/assets/3bf9a351-dddc-42f4-a520-ee79d61b7c9b" />
 
@@ -87,7 +87,7 @@ This is a learning project; these are the gaps I know about and what I would do 
 
 - **Full reloads:** every run overwrites Silver and Gold. Next: incremental loads with a Delta `MERGE`.
 - **Data quality:** invalid rows are counted, not isolated. Next: send them to a quarantine table and alert on them.
-- **Pipeline resilience:** no retries and no failure alert yet. Next: retries on the notebook activities and an alert on failure.
+- **Pipeline alerting:** each notebook activity retries twice (2-minute interval, 1-hour timeout), but there is no failure alert yet. Next: an Outlook or Teams activity on the failure path.
 - **Deployment:** a single workspace synced to `main`. Next: a Fabric deployment pipeline (dev → test → prod).
 - **Real-time source:** a sample stream, not real delivery events.
 
